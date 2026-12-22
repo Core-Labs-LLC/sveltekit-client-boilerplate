@@ -1,24 +1,18 @@
 <script>
   import '../app.css'
+  import { onMount } from 'svelte'
   import { afterNavigate } from '$app/navigation'
+  import { announcePage, connectStudio } from '$lib/studio-bridge.js'
   import Navbar from '$lib/components/Navbar.svelte'
   import Footer from '$lib/components/Footer.svelte'
 
   let { children } = $props()
 
-  // Studio preview beacon (do not remove): when this site renders inside the
-  // Core Labs CMS preview iframe, report the current page so Studio tools
-  // (e.g. the SEO editor) open scoped to the page being viewed. Sends only the
-  // path, and only when actually embedded.
-  afterNavigate(() => {
-    if (typeof window !== 'undefined' && window.parent !== window) {
-      try {
-        window.parent.postMessage({ type: 'corelabs:preview-path', path: location.pathname }, '*')
-      } catch {
-        // Sandboxed embedder — nothing to report to.
-      }
-    }
-  })
+  // Core Labs Studio bridge (do not remove): when this site renders inside the
+  // Studio's preview frame, report the page being shown and support
+  // point-and-edit. Does nothing outside an iframe. See $lib/studio-bridge.js.
+  afterNavigate(announcePage)
+  onMount(connectStudio)
 </script>
 
 <!-- Skip link (accessibility): lets keyboard/screen-reader users jump past the nav.
