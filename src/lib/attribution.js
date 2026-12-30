@@ -60,7 +60,8 @@ export function captureAttribution() {
  * @returns {T}
  */
 export function withAttribution(body) {
-  let arrival = null
+  /** @type {string | null} */
+  let arrival
   try {
     arrival = sessionStorage.getItem(KEY)
   } catch {
