@@ -50,11 +50,12 @@ export function captureAttribution() {
  * `_attribution`. Works for both body shapes a form uses:
  *
  *   body: withAttribution(new FormData(form))
+ *   body: withAttribution(new URLSearchParams(data))
  *   body: JSON.stringify(withAttribution({ name, email }))
  *
  * Returns the body unchanged when nothing was recorded.
  *
- * @template {FormData | Record<string, any>} T
+ * @template {FormData | URLSearchParams | Record<string, any>} T
  * @param {T} body
  * @returns {T}
  */
@@ -66,8 +67,9 @@ export function withAttribution(body) {
     return body
   }
   if (!arrival) return body
-  if (typeof FormData !== 'undefined' && body instanceof FormData) {
-    body.set('_attribution', arrival)
+  // FormData and URLSearchParams both carry it as one text field.
+  if (typeof (/** @type {any} */ (body).set) === 'function') {
+    /** @type {any} */ (body).set('_attribution', arrival)
     return body
   }
   return /** @type {T} */ ({ ...body, _attribution: JSON.parse(arrival) })
