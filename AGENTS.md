@@ -201,15 +201,34 @@ Newsletter / mailing-list signups POST to the Core Labs mailing API — **never 
 
 Blog posts are authored in the Core Labs CMS; the site only **renders** them. Never build a local content system (markdown files, hardcoded post arrays, a CMS of your own) and never invent API URLs.
 
+**The blog pages already exist in this repo, switched off.** Adding a blog is a wiring job, not a build:
+
+- `src/lib/blog/config.js` — the switch and the settings. While `appId` is empty, `/blog` answers 404 and the nav, footer and sitemap leave the blog out.
+- `src/lib/blog/api.js` — the only code that calls the blog API.
+- `src/routes/blog/` — the listing page, and `[slug]/` for a single post.
+
+**To add a blog to the site:**
+
+1. Set `appId` in `src/lib/blog/config.js`. The `<app-id>` is supplied by the task instructions — **use it verbatim; never guess.** No app id → leave the blog off and say it must be connected via the CMS.
+2. Set `siteName` and `siteUrl` in the same file to match the home page's, and `heading` / `intro` to suit the client.
+3. Make sure the nav and footer link to the blog. The template's `Navbar.svelte` and `Footer.svelte` add the link on their own once the blog is on; a site whose nav was rebuilt needs the link added by hand.
+4. Restyle the two pages to match the rest of the site (type, spacing, card treatment). They use the semantic tokens, so colours already follow the brand.
+5. `npm run build`, then check `/blog` and one post at 375px and desktop.
+
+The sitemap needs nothing: it reads the same config and lists the blog page and every post once the blog is on.
+
+**A different address** (e.g. `/news`): rename `src/routes/blog` and set `basePath` to match. **If these files are missing** (a site made before the template had them), copy them from the template repo rather than writing new ones.
+
+**Rules these pages follow — keep them when restyling:**
+
 - **Endpoints** (public `GET`, CORS-enabled, return only published posts, newest first):
-  - List: `https://api.corelabs.digital/blog-posts/<app-id>` → `{ blogPosts: [...], pagination: { total, limit, offset, hasMore } }` (supports `?limit=&offset=`).
+  - List: `https://api.corelabs.digital/blog-posts/<app-id>` → `{ blogPosts: [...], pagination: { total, limit, offset, hasMore } }` (supports `?limit=&offset=`, and `?summary=1` to leave post bodies out of a listing).
   - Detail: `https://api.corelabs.digital/blog-posts/<app-id>/<post-slug>` → `{ blogPost }`.
-  - Post shape: `{ id, title, slug, content, content_type, published_date, meta_title, meta_description, featured_image, created_at, updated_at }`.
-- The `<app-id>` is supplied by the task instructions — **use it verbatim; never guess.** No app id → don't build blog pages; say the blog must be connected via the CMS.
-- **Pages**: listing at `/blog` and detail at `/blog/[slug]` unless the task names another path. Listing cards show `featured_image`, `title`, `published_date`, and an excerpt (`meta_description` or the first paragraph), linking to the detail page. Handle the empty state gracefully ("No posts yet" — never a broken page).
-- **Rendering `content`**: `content_type` is `"markdown"` or `"html"`. Markdown → convert to HTML (a small renderer like `marked` is fine, imported only on blog routes); html → inject with `{@html post.content}` (blog content is trusted CMS content).
-- **Prerendering**: posts are published in the CMS **without a site redeploy**, so blog routes must NOT be prerendered. Fetch in a universal load (`+page.js`) using the load `fetch`, and set `export const prerender = false` on BOTH blog routes (listing and detail).
-- **SEO**: the detail page sets `<title>` / `<meta name="description">` from `meta_title` / `meta_description` (falling back to `title` / excerpt), plus canonical + OG tags per the SEO rules — using `featured_image` as `og:image`/`twitter:image` when present — and `BlogPosting` JSON-LD (`headline`, `description`, `datePublished` from `published_date`, `dateModified` from `updated_at`, `image` from `featured_image` when present, `author` + `publisher` referencing the site's `Organization`). Add the listing path (e.g. `/blog`) to the sitemap `routes` list AND wire the sitemap's `BLOG` config with the same app id and base path — post URLs are then enumerated automatically as posts publish.
+  - Post shape: `{ id, title, slug, content, content_html, excerpt, content_type, published_date, meta_title, meta_description, featured_image, created_at, updated_at }`.
+- **Rendering**: inject `content_html` with `{@html}` — the platform has already turned the post into HTML, and blog content is trusted CMS content. **Never add a markdown library** and never render the raw `content` field. Listing cards use `excerpt`.
+- **Prerendering**: posts are published in the CMS **without a site redeploy**, so both blog routes keep `export const prerender = false` and fetch in a universal load (`+page.js`) with the load `fetch`.
+- **Empty and error states**: no posts yet, and an API that cannot be reached, each show a short message — never a broken page.
+- **SEO**: the detail page sets `<title>` / `<meta name="description">` from `meta_title` / `meta_description` (falling back to `title` / `excerpt`), canonical + OG tags with `featured_image` as `og:image`/`twitter:image` when present, and `BlogPosting` + `BreadcrumbList` JSON-LD.
 
 ## Performance, Accessibility & SEO (Lighthouse)
 
@@ -250,7 +269,7 @@ Core Labs sites must score in the high 90s–100 on Google Lighthouse (Performan
 - **`static/llms.txt`** (the AI-assistant counterpart to robots.txt): site name, a one-paragraph factual summary, key pages as absolute URLs, and core facts (service area, contact). Fill it during build-out and keep it current when pages or offerings change.
 - **CMS round-trip (do not break)**: the Core Labs CMS reads a page's current SEO values from the rendered head of the live page and applies edits back to that page's `<svelte:head>`. So every page's `<title>`, `<meta name="description">`, and OG/Twitter tags must be **server-rendered from that page's own `<svelte:head>`** — plain literal strings or values resolved during SSR. Never inject them client-side (`onMount`/DOM scripting) and never define a page's title/description only in a layout. Treat `title`/`og:title`/`twitter:title` and `description`/`og:description`/`twitter:description` as one unit: when one changes, keep its counterparts in sync.
 - **Studio bridge (do not remove)**: `src/lib/studio-bridge.js`, wired in the root `+layout.svelte` (`afterNavigate(announcePage)` and `onMount(connectStudio)`). Only when the site is embedded in an iframe, it posts `{ type: 'corelabs:preview-path', path, pick: true, edit: true, image: true, style: true }` to `window.parent` on every navigation, so the Core Labs Studio knows which page its preview is showing. It also supports point-and-edit: after the Studio sends `corelabs:pick`, the next click is reported as `corelabs:picked` with the clicked element's visible text (or an image's alt text) and is not followed. When the Studio adds `edit: true` to that message, a click on plain text lets the person type over it in place instead, reported as `corelabs:edited` (the words before and after, the element's tag and the page regions around it); and on `corelabs:apply` it shows one piece of plain text in place of another, set as text and never as markup. A click on a photo is also reported with the photo's address as the page wrote it, and `corelabs:apply` can show another picture in its place (a web address or a path on this site, nothing else). When the Studio also adds `style: true`, the text being typed over gets a small bar with Smaller, Larger and three alignments. A press that is one plain step of the element's own Tailwind classes (`text-xl` to `text-2xl`, `text-[18px]` to `text-[20px]`, adding `text-center`) is shown at once and reported as `corelabs:styled` with the classes before and after; anything else is reported as a request, and the bar says "asks Sven" before the press. `corelabs:apply` with `kind: 'style'` shows an element with one size or alignment in place of another, and swaps nothing but size and alignment classes. The stepping rules mirror `src/lib/cms/style-steps.js` in the Studio, so change them only together. Nothing is saved by the site: the Studio turns an edit, a photo swap, or a restyle into a draft. Keep both the file and the two layout lines. It must never send anything a visitor cannot already read on the page or has just typed into it.
-- Keep `static/robots.txt` and the `sitemap.xml` route valid; add new routes to the sitemap's `routes` list. Replace every `example.com` placeholder (page `siteUrl`, robots.txt, sitemap `SITE`, llms.txt) with the real domain during build-out — once a custom domain is attached, the production build **fails** if any placeholder survives (vite `placeholder-seo-guard`). The sitemap route is dynamic (`prerender = false` — never flip it) so CMS-published blog posts appear without a redeploy; when the site has a connected blog, its `BLOG` config must be wired.
+- Keep `static/robots.txt` and the `sitemap.xml` route valid; add new routes to the sitemap's `routes` list. Replace every `example.com` placeholder (page `siteUrl`, robots.txt, sitemap `SITE`, llms.txt) with the real domain during build-out — once a custom domain is attached, the production build **fails** if any placeholder survives (vite `placeholder-seo-guard`). The sitemap route is dynamic (`prerender = false` — never flip it) so CMS-published blog posts appear without a redeploy; it lists the blog's pages on its own once the blog is switched on in `src/lib/blog/config.js`.
 - Descriptive link text (not "click here"); external links use `rel="noopener"` (add `noreferrer` for untrusted).
 
 ### Never strip on "cleanup"

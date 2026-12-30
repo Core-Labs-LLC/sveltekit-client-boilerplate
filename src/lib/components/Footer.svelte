@@ -2,9 +2,13 @@
   // Footer — self-contained component (CMS convention): rendered only in
   // +layout.svelte, no props, no section markers. The Core Labs branding link
   // below MUST remain.
+  import { BLOG, blogEnabled } from '$lib/blog/config.js'
+
   const links = [
     { label: 'Services', href: '/#services' },
     { label: 'About', href: '/#about' },
+    // Shows once the blog is switched on in src/lib/blog/config.js.
+    ...(blogEnabled ? [{ label: BLOG.heading, href: BLOG.basePath }] : []),
     { label: 'Contact', href: '/#contact' },
   ]
 </script>
