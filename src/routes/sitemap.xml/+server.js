@@ -2,26 +2,25 @@
 // posts published from the CMS (which never redeploy the site) appear within
 // the hour. Add each public route to `routes` as the site grows — Google uses
 // this for discovery/indexing.
+import { BLOG, blogEnabled } from '$lib/blog/config.js'
+
 export const prerender = false
 
 const SITE = 'https://example.com'
-const routes = ['/']
-
-// Wire this when the site has a connected blog, using the same app id the
-// blog pages fetch with (supplied by the task instructions — never guessed):
-// const BLOG = { appId: '<app-id>', basePath: '/blog' }
-const BLOG = null
+// The blog's listing page and its posts are added on their own once the blog
+// is switched on in src/lib/blog/config.js.
+const routes = ['/', ...(blogEnabled ? [BLOG.basePath] : [])]
 
 /** @param {typeof fetch} fetchFn */
 async function blogPostUrls(fetchFn) {
-  if (!BLOG) return []
+  if (!blogEnabled) return []
   const urls = []
   try {
     // The API caps limit at 100 — page through, bounded so a runaway
     // pagination bug can never stall sitemap responses.
     for (let offset = 0; offset < 500; offset += 100) {
       const res = await fetchFn(
-        `https://api.corelabs.digital/blog-posts/${BLOG.appId}?limit=100&offset=${offset}`,
+        `https://api.corelabs.digital/blog-posts/${BLOG.appId}?summary=1&limit=100&offset=${offset}`,
       )
       if (!res.ok) break
       const { blogPosts, pagination } = await res.json()
@@ -35,7 +34,10 @@ async function blogPostUrls(fetchFn) {
 }
 
 export async function GET({ fetch }) {
-  const urls = [...routes.map((r) => `${SITE}${r === '/' ? '' : r}/`), ...(await blogPostUrls(fetch))]
+  const urls = [
+    ...routes.map((r) => `${SITE}${r === '/' ? '' : r}/`),
+    ...(await blogPostUrls(fetch)),
+  ]
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((url) => `  <url><loc>${url}</loc></url>`).join('\n')}

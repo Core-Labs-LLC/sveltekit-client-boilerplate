@@ -1,10 +1,14 @@
 <script>
   // Navbar — self-contained component (CMS convention): rendered only in
   // +layout.svelte, no props, no section markers. Hardcode content here.
+  import { BLOG, blogEnabled } from '$lib/blog/config.js'
+
   const links = [
     { label: 'Home', href: '/#hero' },
     { label: 'Services', href: '/#services' },
     { label: 'About', href: '/#about' },
+    // Shows once the blog is switched on in src/lib/blog/config.js.
+    ...(blogEnabled ? [{ label: BLOG.heading, href: BLOG.basePath }] : []),
     { label: 'Contact', href: '/#contact' },
   ]
 </script>
