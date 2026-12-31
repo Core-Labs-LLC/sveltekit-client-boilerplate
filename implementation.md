@@ -266,7 +266,7 @@ These sites are sold on near-perfect Lighthouse scores. The boilerplate already 
 - Stock imagery is downloaded and optimized into `/static` (webp, ≤ 1920px wide, ~≤ 250KB) — never hotlink full-resolution stock URLs
 - Hero backgrounds use an absolutely-positioned `<img>` with `object-cover`, not CSS `background-image`
 - Fonts: system stack, or self-hosted via `@fontsource-variable/<font>` imported in `src/app.css` and wired into `tailwind.config.js` — NEVER a `<link>` to fonts.googleapis.com or other third-party font CSS; max 2 families
-- No third-party scripts (analytics, chat widgets, pixels) unless explicitly requested
+- No third-party scripts (analytics, chat widgets, pixels) unless explicitly requested. The Core Labs analytics tag in `src/app.html` and its `/cl` rewrites in `vercel.json` ship with every site: leave them as they are
 - Every page keeps a unique `<title>`, `<meta name="description">`, `<link rel="canonical">`, OG/Twitter tags, and JSON-LD structured data (`LocalBusiness` for local clients) — see the boilerplate's `+page.svelte` for the pattern
 - Run `npm run build` and `npm run check:tokens`, and verify the layout at 375/768/1440, before declaring success
 
